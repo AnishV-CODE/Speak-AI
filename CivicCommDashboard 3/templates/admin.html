@@ -1,0 +1,433 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - CivicComm{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- System Overview -->
+    <div class="col-12 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-cogs"></i> System Administration
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 text-center">
+                        <i class="fas fa-server fa-2x text-primary mb-2"></i>
+                        <h6>System Health</h6>
+                        <span class="badge bg-success">Optimal</span>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <i class="fas fa-language fa-2x text-info mb-2"></i>
+                        <h6>Translation Services</h6>
+                        <span class="badge bg-success">Online</span>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <i class="fas fa-microphone fa-2x text-warning mb-2"></i>
+                        <h6>Speech Recognition</h6>
+                        <span class="badge bg-success">Active</span>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <i class="fas fa-database fa-2x text-danger mb-2"></i>
+                        <h6>Database</h6>
+                        <span class="badge bg-success">Connected</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Language Statistics -->
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-chart-pie"></i> Language Usage Statistics
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-6">
+                        <strong>Total Languages:</strong>
+                    </div>
+                    <div class="col-6">
+                        {{ language_stats.total_languages }}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-6">
+                        <strong>Most Used:</strong>
+                    </div>
+                    <div class="col-6">
+                        {{ language_stats.most_used }}
+                    </div>
+                </div>
+                
+                <h6 class="mt-4 mb-3">Language Distribution:</h6>
+                {% for language, percentage in language_stats.language_distribution.items() %}
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between">
+                        <span>{{ language }}</span>
+                        <span>{{ percentage }}%</span>
+                    </div>
+                    <div class="progress" style="height: 6px;">
+                        <div class="progress-bar" style="width: {{ percentage }}%"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- System Settings -->
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-sliders-h"></i> System Settings
+                </h6>
+            </div>
+            <div class="card-body">
+                <form id="settingsForm">
+                    <div class="mb-3">
+                        <label class="form-label">Translation Confidence Threshold</label>
+                        <input type="range" class="form-range" min="0.5" max="1.0" step="0.05" value="0.75" id="confidenceThreshold">
+                        <div class="d-flex justify-content-between">
+                            <small>50%</small>
+                            <small id="confidenceValue">75%</small>
+                            <small>100%</small>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Auto-Response Timeout (seconds)</label>
+                        <input type="number" class="form-control" value="30" min="10" max="300">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Default Target Language</label>
+                        <select class="form-select">
+                            <option selected>English</option>
+                            <option>Hindi</option>
+                            <option>Bengali</option>
+                            <option>Tamil</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="enableAutoTranslation" checked>
+                        <label class="form-check-label" for="enableAutoTranslation">
+                            Enable automatic translation
+                        </label>
+                    </div>
+                    
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="enableSentimentAnalysis" checked>
+                        <label class="form-check-label" for="enableSentimentAnalysis">
+                            Enable sentiment analysis
+                        </label>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Save Settings
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Management -->
+    <div class="col-lg-8 mb-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">
+                    <i class="fas fa-users"></i> User Management
+                </h6>
+                <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
+                    <i class="fas fa-plus"></i> Add User
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th>Last Login</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>admin@civiccomm.gov</td>
+                                <td><span class="badge bg-danger">Administrator</span></td>
+                                <td>Today, 09:30 AM</td>
+                                <td><span class="badge bg-success">Active</span></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary">Edit</button>
+                                    <button class="btn btn-sm btn-outline-danger">Disable</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>operator1@civiccomm.gov</td>
+                                <td><span class="badge bg-warning">Operator</span></td>
+                                <td>Today, 08:45 AM</td>
+                                <td><span class="badge bg-success">Active</span></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary">Edit</button>
+                                    <button class="btn btn-sm btn-outline-danger">Disable</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>supervisor@civiccomm.gov</td>
+                                <td><span class="badge bg-info">Supervisor</span></td>
+                                <td>Yesterday, 06:20 PM</td>
+                                <td><span class="badge bg-success">Active</span></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary">Edit</button>
+                                    <button class="btn btn-sm btn-outline-danger">Disable</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Logs -->
+    <div class="col-lg-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-file-alt"></i> Recent System Logs
+                </h6>
+            </div>
+            <div class="card-body" style="max-height: 400px; overflow-y: auto;">
+                <div class="log-entry">
+                    <div class="d-flex justify-content-between">
+                        <span class="badge bg-success">INFO</span>
+                        <small class="text-muted">10:30 AM</small>
+                    </div>
+                    <p class="mb-1">Translation service health check passed</p>
+                </div>
+                
+                <div class="log-entry">
+                    <div class="d-flex justify-content-between">
+                        <span class="badge bg-warning">WARN</span>
+                        <small class="text-muted">10:25 AM</small>
+                    </div>
+                    <p class="mb-1">High translation confidence threshold triggered</p>
+                </div>
+                
+                <div class="log-entry">
+                    <div class="d-flex justify-content-between">
+                        <span class="badge bg-info">INFO</span>
+                        <small class="text-muted">10:20 AM</small>
+                    </div>
+                    <p class="mb-1">New conversation started: CALL_1234</p>
+                </div>
+                
+                <div class="log-entry">
+                    <div class="d-flex justify-content-between">
+                        <span class="badge bg-success">INFO</span>
+                        <small class="text-muted">10:15 AM</small>
+                    </div>
+                    <p class="mb-1">Speech recognition service online</p>
+                </div>
+                
+                <div class="log-entry">
+                    <div class="d-flex justify-content-between">
+                        <span class="badge bg-danger">ERROR</span>
+                        <small class="text-muted">10:10 AM</small>
+                    </div>
+                    <p class="mb-1">Failed translation attempt for CALL_1233</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analytics Dashboard -->
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-chart-line"></i> Performance Analytics
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 text-center">
+                        <canvas id="responseTimeChart" width="200" height="200"></canvas>
+                        <h6 class="mt-2">Response Time Distribution</h6>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <canvas id="languageChart" width="200" height="200"></canvas>
+                        <h6 class="mt-2">Language Usage</h6>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <canvas id="sentimentChart" width="200" height="200"></canvas>
+                        <h6 class="mt-2">Sentiment Analysis</h6>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addUserForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Email Address</label>
+                        <input type="email" class="form-control" placeholder="user@civiccomm.gov" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Full Name</label>
+                        <input type="text" class="form-control" placeholder="Enter full name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Role</label>
+                        <select class="form-select" required>
+                            <option value="">Select role</option>
+                            <option value="operator">Operator</option>
+                            <option value="supervisor">Supervisor</option>
+                            <option value="administrator">Administrator</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Department</label>
+                        <input type="text" class="form-control" placeholder="e.g., Agriculture, Health, Education">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+.log-entry {
+    padding: 0.75rem;
+    border-left: 3px solid #e9ecef;
+    margin-bottom: 0.75rem;
+    background-color: #f8f9fa;
+    border-radius: 4px;
+}
+
+.log-entry p {
+    font-size: 0.9rem;
+    color: #495057;
+}
+
+canvas {
+    max-width: 100%;
+    height: auto;
+}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Update confidence threshold display
+const confidenceSlider = document.getElementById('confidenceThreshold');
+const confidenceValue = document.getElementById('confidenceValue');
+
+confidenceSlider.addEventListener('input', function() {
+    confidenceValue.textContent = Math.round(this.value * 100) + '%';
+});
+
+// Settings form
+document.getElementById('settingsForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    alert('Settings saved successfully!');
+});
+
+// Add user form
+document.getElementById('addUserForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    alert('User added successfully!');
+    bootstrap.Modal.getInstance(document.getElementById('addUserModal')).hide();
+    this.reset();
+});
+
+// Charts
+document.addEventListener('DOMContentLoaded', function() {
+    // Response Time Chart
+    const responseTimeCtx = document.getElementById('responseTimeChart').getContext('2d');
+    new Chart(responseTimeCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['< 30s', '30-60s', '60-120s', '> 120s'],
+            datasets: [{
+                data: [45, 30, 20, 5],
+                backgroundColor: ['#10b981', '#f59e0b', '#ef4444', '#6b7280']
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+
+    // Language Usage Chart
+    const languageCtx = document.getElementById('languageChart').getContext('2d');
+    new Chart(languageCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Hindi', 'Bengali', 'Tamil', 'English', 'Others'],
+            datasets: [{
+                data: [35, 25, 20, 15, 5],
+                backgroundColor: ['#2563eb', '#06b6d4', '#10b981', '#f59e0b', '#8b5cf6']
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+
+    // Sentiment Analysis Chart
+    const sentimentCtx = document.getElementById('sentimentChart').getContext('2d');
+    new Chart(sentimentCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Positive', 'Neutral', 'Negative'],
+            datasets: [{
+                data: [60, 30, 10],
+                backgroundColor: ['#10b981', '#6b7280', '#ef4444']
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

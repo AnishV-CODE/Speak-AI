@@ -1,0 +1,430 @@
+{% extends "base.html" %}
+
+{% block title %}Conversation {{ conversation.caller_id }} - CivicComm{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Conversation Header -->
+    <div class="col-12 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="mb-0">
+                            <i class="fas fa-conversation"></i>
+                            Conversation with {{ conversation.caller_id }}
+                        </h5>
+                        <small class="text-muted">
+                            Started: {{ conversation.created_at.strftime('%B %d, %Y at %H:%M') }}
+                        </small>
+                    </div>
+                    <div>
+                        <span class="status-badge status-{{ conversation.status }}">{{ conversation.status }}</span>
+                        <span class="badge bg-primary ms-2">{{ conversation.priority }} priority</span>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <strong>Caller ID:</strong><br>
+                        {{ conversation.caller_id }}
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Location:</strong><br>
+                        {{ conversation.caller_location or 'Not provided' }}
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Languages:</strong><br>
+                        {{ conversation.source_language }} → {{ conversation.target_language }}
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Duration:</strong><br>
+                        {{ conversation.duration or 0 }} seconds
+                    </div>
+                </div>
+                
+                {% if conversation.confidence_score %}
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <strong>Translation Confidence:</strong>
+                        <div class="confidence-score mt-1">
+                            <div class="confidence-fill confidence-{% if conversation.confidence_score >= 0.9 %}high{% elif conversation.confidence_score >= 0.75 %}medium{% else %}low{% endif %}" 
+                                 style="width: {{ conversation.confidence_score * 100 }}%"></div>
+                        </div>
+                        <small class="text-muted">{{ "%.1f"|format(conversation.confidence_score * 100) }}%</small>
+                    </div>
+                    {% if conversation.sentiment %}
+                    <div class="col-md-6">
+                        <strong>Sentiment Analysis:</strong><br>
+                        <span class="badge bg-{% if conversation.sentiment == 'positive' %}success{% elif conversation.sentiment == 'negative' %}danger{% else %}secondary{% endif %}">
+                            {{ conversation.sentiment.title() }}
+                        </span>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Conversation Messages -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-comments"></i> Conversation History
+                </h6>
+            </div>
+            <div class="card-body" style="max-height: 500px; overflow-y: auto;">
+                <div class="conversation-thread">
+                    <!-- Initial Message -->
+                    {% if conversation.original_text %}
+                    <div class="message-container mb-3">
+                        <div class="message-bubble message-citizen">
+                            <div class="message-header">
+                                <strong>{{ conversation.caller_id }}</strong>
+                                <small class="text-muted">({{ conversation.source_language }})</small>
+                            </div>
+                            <div class="message-content">
+                                {{ conversation.original_text }}
+                            </div>
+                            <div class="message-timestamp">
+                                {{ conversation.created_at.strftime('%H:%M') }}
+                            </div>
+                        </div>
+                        
+                        {% if conversation.translated_text %}
+                        <div class="translation-note mt-2">
+                            <small class="text-muted">
+                                <i class="fas fa-language"></i> Translation:
+                            </small>
+                            <div class="translated-text">
+                                {{ conversation.translated_text }}
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <!-- Additional Messages -->
+                    {% for message in messages %}
+                    <div class="message-container mb-3">
+                        <div class="message-bubble message-{{ message.sender }}">
+                            <div class="message-header">
+                                <strong>
+                                    {% if message.sender == 'citizen' %}
+                                        {{ conversation.caller_id }}
+                                    {% else %}
+                                        Government Agent
+                                    {% endif %}
+                                </strong>
+                                {% if message.sender == 'citizen' %}
+                                <small class="text-muted">({{ conversation.source_language }})</small>
+                                {% endif %}
+                            </div>
+                            <div class="message-content">
+                                {{ message.original_text }}
+                            </div>
+                            <div class="message-timestamp">
+                                {{ message.timestamp.strftime('%H:%M') }}
+                            </div>
+                        </div>
+                        
+                        {% if message.translated_text and message.translated_text != message.original_text %}
+                        <div class="translation-note mt-2">
+                            <small class="text-muted">
+                                <i class="fas fa-language"></i> Translation:
+                            </small>
+                            <div class="translated-text">
+                                {{ message.translated_text }}
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+
+                    {% if not messages and not conversation.original_text %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-comments fa-2x text-muted mb-3"></i>
+                        <p class="text-muted">No messages in this conversation yet.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Response Form -->
+        {% if conversation.status in ['active', 'responded'] %}
+        <div class="card mt-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-reply"></i> Send Response
+                </h6>
+            </div>
+            <div class="card-body">
+                <form id="responseForm">
+                    <input type="hidden" id="conversationId" value="{{ conversation.id }}">
+                    <div class="mb-3">
+                        <textarea class="form-control" id="responseText" rows="3" 
+                                  placeholder="Type your response here..."></textarea>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="autoTranslate" checked>
+                            <label class="form-check-label" for="autoTranslate">
+                                Auto-translate to {{ conversation.source_language }}
+                            </label>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-paper-plane"></i> Send Response
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Conversation Actions -->
+    <div class="col-lg-4">
+        <!-- Quick Actions -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-tools"></i> Quick Actions
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    {% if not conversation.flagged %}
+                    <button class="btn btn-outline-warning flag-btn" data-conversation-id="{{ conversation.id }}">
+                        <i class="fas fa-flag"></i> Flag for Review
+                    </button>
+                    {% else %}
+                    <button class="btn btn-warning" disabled>
+                        <i class="fas fa-flag"></i> Already Flagged
+                    </button>
+                    {% endif %}
+                    
+                    {% if conversation.status == 'active' %}
+                    <button class="btn btn-outline-success" onclick="markCompleted({{ conversation.id }})">
+                        <i class="fas fa-check"></i> Mark Completed
+                    </button>
+                    {% endif %}
+                    
+                    <button class="btn btn-outline-info" onclick="exportConversation({{ conversation.id }})">
+                        <i class="fas fa-download"></i> Export Transcript
+                    </button>
+                    
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Conversation Analytics -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-chart-bar"></i> Analytics
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6 border-end">
+                        <h5 class="text-primary">{{ messages|length + 1 }}</h5>
+                        <small class="text-muted">Messages</small>
+                    </div>
+                    <div class="col-6">
+                        <h5 class="text-success">{{ conversation.duration or 0 }}s</h5>
+                        <small class="text-muted">Duration</small>
+                    </div>
+                </div>
+                <hr>
+                <div class="row text-center">
+                    <div class="col-12">
+                        <h6 class="text-info">Translation Quality</h6>
+                        <div class="progress mb-2">
+                            <div class="progress-bar bg-{% if conversation.confidence_score >= 0.9 %}success{% elif conversation.confidence_score >= 0.75 %}warning{% else %}danger{% endif %}" 
+                                 style="width: {{ (conversation.confidence_score or 0) * 100 }}%"></div>
+                        </div>
+                        <small class="text-muted">{{ "%.1f"|format((conversation.confidence_score or 0) * 100) }}% confidence</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Voice Controls -->
+        {% if conversation.status == 'active' %}
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-microphone"></i> Voice Controls
+                </h6>
+            </div>
+            <div class="card-body text-center">
+                <button class="btn btn-primary btn-lg mb-3" id="playOriginal">
+                    <i class="fas fa-play"></i> Play Original Audio
+                </button>
+                <br>
+                <button class="btn btn-outline-primary" id="recordResponse">
+                    <i class="fas fa-microphone"></i> Record Voice Response
+                </button>
+                
+                <!-- Simulated waveform -->
+                <div class="waveform mt-3 justify-content-center" id="voiceWaveform" style="display: none;">
+                    <div class="waveform-bar"></div>
+                    <div class="waveform-bar"></div>
+                    <div class="waveform-bar"></div>
+                    <div class="waveform-bar"></div>
+                    <div class="waveform-bar"></div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.conversation-thread {
+    padding: 1rem 0;
+}
+
+.message-container {
+    position: relative;
+}
+
+.message-bubble {
+    padding: 0.75rem 1rem;
+    border-radius: 18px;
+    margin-bottom: 0.5rem;
+    max-width: 85%;
+    word-wrap: break-word;
+}
+
+.message-citizen {
+    background-color: #f1f3f4;
+    margin-right: auto;
+    border-bottom-left-radius: 4px;
+}
+
+.message-agent {
+    background-color: var(--primary-color);
+    color: white;
+    margin-left: auto;
+    border-bottom-right-radius: 4px;
+}
+
+.message-header {
+    font-size: 0.85rem;
+    margin-bottom: 0.25rem;
+}
+
+.message-content {
+    font-size: 0.95rem;
+    line-height: 1.4;
+}
+
+.message-timestamp {
+    font-size: 0.75rem;
+    opacity: 0.7;
+    margin-top: 0.25rem;
+}
+
+.translation-note {
+    margin-left: 1rem;
+    padding: 0.5rem;
+    background-color: #f8f9fa;
+    border-left: 3px solid var(--info-color);
+    border-radius: 4px;
+}
+
+.translated-text {
+    font-style: italic;
+    color: #495057;
+}
+
+#voiceWaveform {
+    height: 40px;
+    align-items: center;
+}
+</style>
+
+<script>
+document.getElementById('responseForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const conversationId = document.getElementById('conversationId').value;
+    const responseText = document.getElementById('responseText').value;
+    
+    if (!responseText.trim()) {
+        alert('Please enter a response');
+        return;
+    }
+    
+    fetch(`/api/respond/${conversationId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ response: responseText })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Failed to send response');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error sending response');
+    });
+});
+
+// Voice controls simulation
+document.getElementById('playOriginal')?.addEventListener('click', function() {
+    this.innerHTML = '<i class="fas fa-pause"></i> Playing...';
+    this.disabled = true;
+    
+    setTimeout(() => {
+        this.innerHTML = '<i class="fas fa-play"></i> Play Original Audio';
+        this.disabled = false;
+    }, 3000);
+});
+
+document.getElementById('recordResponse')?.addEventListener('click', function() {
+    const waveform = document.getElementById('voiceWaveform');
+    if (this.classList.contains('recording')) {
+        // Stop recording
+        this.innerHTML = '<i class="fas fa-microphone"></i> Record Voice Response';
+        this.classList.remove('recording', 'btn-danger');
+        this.classList.add('btn-outline-primary');
+        waveform.style.display = 'none';
+    } else {
+        // Start recording
+        this.innerHTML = '<i class="fas fa-stop"></i> Stop Recording';
+        this.classList.add('recording', 'btn-danger');
+        this.classList.remove('btn-outline-primary');
+        waveform.style.display = 'flex';
+    }
+});
+
+function markCompleted(conversationId) {
+    if (confirm('Mark this conversation as completed?')) {
+        // Simulate marking as completed
+        window.location.reload();
+    }
+}
+
+function exportConversation(conversationId) {
+    // Simulate export functionality
+    alert('Conversation transcript will be downloaded');
+}
+</script>
+{% endblock %}
